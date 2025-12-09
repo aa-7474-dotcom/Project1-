@@ -1,0 +1,213 @@
+package dbaccessinjava;
+import java.sql.*;
+import java.util.Scanner;
+
+public class DBAccessInJava{
+
+
+    static final String DB_URL = "jdbc:oracle:thin:@localhost:1521:xe"; 
+    static final String USER = "baraa";
+    static final String PASS = "pmu"; 
+
+    public static void main(String[] args) {
+        try (Connection conn = DriverManager.getConnection(DB_URL, USER, PASS);
+             Scanner scanner = new Scanner(System.in)) {
+
+            boolean running = true;
+
+            while (running) {
+                // Display menu
+                System.out.println("\nEnter 0 to terminate>");
+                System.out.println("Enter 1 to view the table>");
+                System.out.println("Enter 2 to insert>");
+                System.out.println("Enter 3 to delete>");
+                System.out.println("Enter 4 to update>");
+                System.out.println("Enter 5 to view a specific course>");
+                int choice = scanner.nextInt();
+                scanner.nextLine(); 
+
+                switch (choice) {
+                    case 0:
+                        running = false;
+                        System.out.println("TERMINATING PROGRAM....");
+                        break;
+                    case 1:
+                        viewTable(conn);
+                        break;
+                    case 2:
+                        insertCourse(conn, scanner);
+                        break;
+                    case 3:
+                        deleteCourse(conn, scanner);
+                        break;
+                    case 4:
+                        updateCourse(conn, scanner);
+                        break;
+                    case 5:
+                        viewSpecificCourse(conn, scanner);
+                        break;
+                    default:
+                        System.out.println("Invalid option. Try again.");
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static void viewTable(Connection conn) throws SQLException {
+        String query = "SELECT * FROM Courses";
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(query)) {
+            System.out.println("\nCode          Title              Semester    Year    Grade");
+            System.out.println("===========================================================");
+            while (rs.next()) {
+                System.out.printf("%-12s%-20s%-10s%-8d%-5s\n",
+                        rs.getString("Code"),
+                        rs.getString("Title"),
+                        rs.getString("Semester"),
+                        rs.getInt("Year"),
+                        rs.getString("Grade"));
+            }
+        }
+    }
+
+    private static void insertCourse(Connection conn, Scanner scanner) throws SQLException {
+        System.out.print("Enter the code: ");
+        String code = scanner.nextLine();
+
+        System.out.print("Enter the title: ");
+        String title = scanner.nextLine();
+
+        System.out.print("Enter the semester: ");
+        String semester = scanner.nextLine();
+
+        System.out.print("Enter the year: ");
+        int year = scanner.nextInt();
+        scanner.nextLine(); 
+
+        System.out.print("Enter the grade: ");
+        String grade = scanner.nextLine();
+
+        String query = "INSERT INTO Courses (Code, Title, Semester, Year, Grade) VALUES (?, ?, ?, ?, ?)";
+        try (PreparedStatement pstmt = conn.prepareStatement(query)) {
+            pstmt.setString(1, code);
+            pstmt.setString(2, title);
+            pstmt.setString(3, semester);
+            pstmt.setInt(4, year);
+            pstmt.setString(5, grade);
+
+            int rows = pstmt.executeUpdate();
+            if (rows > 0) {
+                System.out.println("Course inserted successfully.");
+            }
+        }
+    }
+
+    private static void deleteCourse(Connection conn, Scanner scanner) throws SQLException {
+        System.out.print("Enter the code of the course you want to delete: ");
+        String code = scanner.nextLine();
+
+        String checkQuery = "SELECT COUNT(*) FROM Courses WHERE Code = ?";
+        try (PreparedStatement checkStmt = conn.prepareStatement(checkQuery)) {
+            checkStmt.setString(1, code);
+            ResultSet rs = checkStmt.executeQuery();
+            rs.next();
+
+            if (rs.getInt(1) == 0) {
+                System.out.println("Invalid course code. Please try again.");
+                return;
+            }
+        }
+
+        String query = "DELETE FROM Courses WHERE Code = ?";
+        try (PreparedStatement pstmt = conn.prepareStatement(query)) {
+            pstmt.setString(1, code);
+            int rows = pstmt.executeUpdate();
+            if (rows > 0) {
+                System.out.println("Course deleted successfully.");
+            }
+        }
+    }
+
+    private static void updateCourse(Connection conn, Scanner scanner) throws SQLException {
+        System.out.print("Enter the code of the course you want to update: ");
+        String code = scanner.nextLine();
+
+        String checkQuery = "SELECT COUNT(*) FROM Courses WHERE Code = ?";
+        try (PreparedStatement checkStmt = conn.prepareStatement(checkQuery)) {
+            checkStmt.setString(1, code);
+            ResultSet rs = checkStmt.executeQuery();
+            rs.next();
+
+            if (rs.getInt(1) == 0) {
+                System.out.println("Invalid course code. Please try again.");
+                return;
+            }
+        }
+
+        // Prompt for updates
+        System.out.print("Enter the new title or press Enter to skip: ");
+        String title = scanner.nextLine();
+
+        System.out.print("Enter the new semester or press Enter to skip: ");
+        String semester = scanner.nextLine();
+
+        System.out.print("Enter the new year or press Enter to skip: ");
+        String yearInput = scanner.nextLine();
+
+        System.out.print("Enter the new grade or press Enter to skip: ");
+        String grade = scanner.nextLine();
+
+        String query = "UPDATE Courses "
+                     + "SET Title = NVL(NULLIF(?, ''), Title), "
+                     + "Semester = NVL(NULLIF(?, ''), Semester), "
+                     + "Year = NVL(NULLIF(?, ''), Year), "
+                     + "Grade = NVL(NULLIF(?, ''), Grade) "
+                     + "WHERE Code = ?";
+
+        try (PreparedStatement pstmt = conn.prepareStatement(query)) {
+            pstmt.setString(1, title.isEmpty() ? null : title);
+            pstmt.setString(2, semester.isEmpty() ? null : semester);
+            pstmt.setString(3, yearInput.isEmpty() ? null : yearInput);
+            pstmt.setString(4, grade.isEmpty() ? null : grade);
+            pstmt.setString(5, code);
+
+            int rows = pstmt.executeUpdate();
+            if (rows > 0) {
+                System.out.println("Course updated successfully.");
+            } else {
+                System.out.println("No changes were made.");
+            }
+        }
+    }
+
+  private static void viewSpecificCourse(Connection conn, Scanner scanner) throws SQLException {
+    System.out.print("Enter the code of the course you want to view: ");
+    String code = scanner.nextLine();
+
+    String query = "SELECT * FROM Courses WHERE Code = ?";
+    try (PreparedStatement pstmt = conn.prepareStatement(query)) {
+        pstmt.setString(1, code);
+        ResultSet rs = pstmt.executeQuery();
+
+        if (rs.next()) {
+            
+            String courseCode = rs.getString("Code");
+            String title = rs.getString("Title");
+            String semester = rs.getString("Semester");
+            int year = rs.getInt("Year");
+            String grade = rs.getString("Grade");
+
+           
+            System.out.println("\nCode          Title             Semester    Year    Grade");
+            System.out.println("===========================================================");
+            System.out.printf("%-12s%-22s%-11s%-8d%-5s\n", courseCode, title, semester, year, grade);
+        } else {
+            System.out.println("Invalid course code. Please try again.");
+        }
+    }
+}
+
+}
+
